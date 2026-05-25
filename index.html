@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <title>Aura CodeForge | Ultimate</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background: #81d4fa; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; }
+        .card { background: white; padding: 30px; border-radius: 20px; border: 5px solid #795548; width: 380px; text-align: center; box-shadow: 0 10px 20px rgba(0,0,0,0.2); }
+        input, button { width: 100%; padding: 12px; margin: 8px 0; border-radius: 10px; border: 2px solid #ddd; box-sizing: border-box; }
+        button { background: #ffeb3b; color: #795548; font-weight: bold; cursor: pointer; border: none; transition: 0.3s; }
+        button:hover { background: #fdd835; }
+        .result { margin-top: 15px; padding: 10px; background: #fff3e0; border-radius: 10px; word-break: break-all; font-weight: bold; font-size: 0.9em; }
+        iframe { width: 100%; height: 300px; border: 2px solid #795548; border-radius: 10px; margin-top: 15px; display: none; background: white; }
+    </style>
+</head>
+<body>
+
+    <div class="card">
+        <h2>🍍 Aura CodeForge</h2>
+        <input type="file" id="fileInput">
+        <input type="password" id="pass" placeholder="كلمة السر">
+        
+        <button onclick="uploadFile()">🔒 تشفير ورفع</button>
+        <div id="result" class="result" style="display:none"></div>
+        
+        <hr>
+        <input type="text" id="linkInput" placeholder="ضع رابط الملف للتحميل">
+        <button onclick="downloadFile()" style="background:#2196f3; color:white">🚀 تحميل وفك الشفرة</button>
+        
+        <iframe id="viewer"></iframe>
+    </div>
+
+    <script>
+        // دالة الرفع
+        async function uploadFile() {
+            const file = document.getElementById('fileInput').files[0];
+            const pass = document.getElementById('pass').value;
+            if(!file || !pass) return alert("اختر ملفاً وضع كلمة سر!");
+
+            const reader = new FileReader();
+            reader.onload = async (e) => {
+                const encrypted = CryptoJS.AES.encrypt(e.target.result, pass).toString();
+                const formData = new FormData();
+                formData.append('file', new Blob([encrypted], {type: 'text/plain'}), 'data.aura');
+
+                const response = await fetch('https://tmpfiles.org/api/v1/upload', { method: 'POST', body: formData });
+                const result = await response.json();
+                
+                const finalLink = result.data.url.replace('.org/', '.org/dl/');
+                const resDiv = document.getElementById('result');
+                resDiv.style.display = 'block';
+                resDiv.innerHTML = "تم الرفع! انسخ الرابط:<br>" + finalLink;
+            };
+            reader.readAsText(file);
+        }
+
+        // دالة التحميل مع تجاوز CORS
+        async function downloadFile() {
+            const link = document.getElementById('linkInput').value;
+            const pass = document.getElementById('pass').value;
+            if(!link || !pass) return alert("ادخل الرابط وكلمة السر!");
+            
+            // استخدام الوسيط لتخطي خطأ الـ CORS
+            const proxyUrl = 'https://corsproxy.io/?' + encodeURIComponent(link);
+            
+            try {
+                const res = await fetch(proxyUrl);
+                const content = await res.text();
+                const decrypted = CryptoJS.AES.decrypt(content, pass).toString(CryptoJS.enc.Utf8);
+                
+                if(!decrypted) throw new Error();
+                const frame = document.getElementById('viewer');
+                frame.style.display = 'block';
+                frame.srcdoc = decrypted;
+            } catch(e) { alert("كلمة سر خاطئة أو رابط تالف!"); }
+        }
+    </script>
+</body>
+</html>
